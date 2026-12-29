@@ -1,0 +1,25 @@
+# Normalise text files in the index, keep Windows sources on CRLF.
+* text=auto
+
+*.py   text eol=lf
+*.md   text eol=lf
+*.json text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+.gitignore text eol=lf
+
+# Vendored C# / PowerShell engine sources keep their native line endings.
+*.cs      text eol=crlf
+*.csproj  text eol=crlf
+*.sln     text eol=crlf
+*.slnx    text eol=crlf
+*.props   text eol=crlf
+*.ps1     text eol=crlf
+
+# Binaries.
+*.exe   binary
+*.dll   binary
+*.pdb   binary
+*.png   binary
+*.woff  binary
