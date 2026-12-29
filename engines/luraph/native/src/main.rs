@@ -436,6 +436,7 @@ fn process_file(
         "failed": stats.map(|stats| stats.failed),
         "unlifted": stats.map(|stats| stats.blocks()),
         "constants": stats.map(|stats| stats.constants),
+        "placeholders": stats.map(|stats| stats.placeholders),
         "stubbed": stats.map(|stats| stats.stubbed),
         "closures": stats.map(|stats| stats.closures),
         "loops": stats.map(|stats| stats.loops),
@@ -555,6 +556,12 @@ fn gaps(stats: &lift::Stats) -> Vec<String> {
         lines.push(format!(
             "Blocks Marked Not Lifted In Output: {}",
             stats.stubbed
+        ));
+    }
+    if stats.placeholders > 0 {
+        lines.push(format!(
+            "Values Not Recovered: {} (left as nil --[[ ... ]] in the output: the caller's registers, a field read through a table the capture does not have, half of an upvalue, or an engine value without source)",
+            stats.placeholders
         ));
     }
     if stats.invalid {

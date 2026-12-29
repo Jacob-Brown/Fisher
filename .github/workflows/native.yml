@@ -1,0 +1,91 @@
+name: Native
+
+# The Rust deobfuscator in engines/luraph/native has never been built by CI:
+# its unit tests, its formatting and the behaviour of the output it writes were
+# only ever checked by hand. This workflow is the gate.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  DEOB_ROOT: ${{ github.workspace }}/engines/luraph
+
+jobs:
+  luraph-deob:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engines/luraph/native
+    steps:
+      - uses: actions/checkout@v4
+
+      # rust-toolchain.toml pins 1.88 (edition 2024 + let chains); rustup is
+      # already on the runner, so this only adds the formatting/lint parts.
+      - name: Install the pinned toolchain
+        run: |
+          rustup show
+          rustup component add rustfmt clippy
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            engines/luraph/native/target
+          key: native-${{ runner.os }}-${{ hashFiles('engines/luraph/native/Cargo.lock') }}
+          restore-keys: native-${{ runner.os }}-
+
+      - name: Format (reported, not enforced)
+        continue-on-error: true
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (reported, not enforced)
+        continue-on-error: true
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Unit tests
+        run: cargo test --release
+
+      - name: Build
+        run: cargo build --release
+
+      # The bundled Luau binaries are committed without their executable bit.
+      - name: Make the bundled Luau runnable
+        working-directory: engines/luraph
+        run: chmod +x bin/linux-x86_64/luau bin/linux-x86_64/luau-ast
+
+      - name: Check the sandbox harness itself
+        run: |
+          python3 ../tools/verify_native.py output \
+            ../fixtures/selftest/plain.lua --expect ../fixtures/selftest/plain.lua \
+            --run-seconds 30
+
+      # Every folder in engines/luraph/fixtures with an input.lua is deobfuscated
+      # and the result is run: the protected script is its own expectation, so
+      # "the output behaves like the original" is checked by executing both.
+      - name: Behaviour of every fixture
+        working-directory: engines/luraph
+        run: |
+          set -e
+          shopt -s nullglob
+          folders=(fixtures/*/input.lua)
+          if [ ${#folders[@]} -eq 0 ]; then
+            echo "No authorized fixture in engines/luraph/fixtures/<name>/input.lua;" \
+                 "the end-to-end check is skipped. Add one to enable it."
+            exit 0
+          fi
+          for input in "${folders[@]}"; do
+            name=$(basename "$(dirname "$input")")
+            echo "::group::$name"
+            python3 tools/verify_native.py engine \
+              --binary native/target/release/luraph-deob \
+              --input "$input" --expect "$input" \
+              --out "$RUNNER_TEMP/$name.deobf.luau" \
+              --json "$RUNNER_TEMP/$name.json" \
+              --run-seconds 120
+            echo "::endgroup::"
+          done
