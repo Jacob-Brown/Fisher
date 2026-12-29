@@ -1,0 +1,33 @@
+# --- Python --------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- Secrets and runtime state -------------------------------------------
+.env
+data/*.json
+data/.tmp-*
+!data/.gitkeep
+
+# --- Engine build output -------------------------------------------------
+engines/**/obj/
+engines/**/bin/Debug/
+engines/**/bin/Release/
+engines/25ms/bin/
+engines/luraph/native/target/
+engines/*/node_modules/
+engines/*/out/
+*.user
+.vs/
+
+# The bundled Luau runtimes are needed at runtime and stay in the repo:
+!engines/luraph/bin/

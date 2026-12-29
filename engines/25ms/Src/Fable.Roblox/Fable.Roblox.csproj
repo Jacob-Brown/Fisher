@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Fable.Luau/Fable.Luau.csproj" />
+    <EmbeddedResource Include="Data/api.txt" LogicalName="api.txt" />
+    <EmbeddedResource Include="Data/signatures.txt" LogicalName="signatures.txt" />
+  </ItemGroup>
+</Project>

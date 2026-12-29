@@ -1,0 +1,44 @@
+[
+  {
+    "Name": "Luraph",
+    "Executable": "engines/luraph/luraph-deob.exe",
+    "Arguments": ["{input}", "{output}"],
+    "Completeness": "luraph"
+  },
+  {
+    "Name": "25ms",
+    "Executable": "dotnet",
+    "Arguments": ["engines/25ms/bin/fable.dll", "{input}", "{output}", "--json"],
+    "Completeness": "warnings"
+  },
+  {
+    "Name": "MoonSec V3",
+    "Executable": "dotnet",
+    "Arguments": [
+      "engines/MoonSecV3/bin/Release/net10.0/MoonsecDeobfuscator.dll",
+      "-dis",
+      "-i",
+      "{input}",
+      "-o",
+      "{output}"
+    ],
+    "Completeness": "warnings"
+  },
+  {
+    "Name": "MoonVeil",
+    "Executable": "dotnet",
+    "Arguments": [
+      "engines/MoonVeilv145/MoonVeil/bin/Release/net10.0/MoonVeil.dll",
+      "{input}",
+      "-o",
+      "{output}"
+    ],
+    "Completeness": "warnings"
+  },
+  {
+    "Name": "Prometheus",
+    "Executable": "node",
+    "Arguments": ["engines/Promotheus/bin/pdeobf.js", "{input}", "-o", "{output}"],
+    "Completeness": "warnings"
+  }
+]

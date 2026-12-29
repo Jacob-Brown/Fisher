@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>fable</AssemblyName>
+    <!-- A run lasts seconds: get to optimised code at once instead of measuring first, and skip the background collector. -->
+    <TieredPGO>false</TieredPGO>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.Gen0Size" Value="134217728" />
+    <RuntimeHostConfigurationOption Include="System.Runtime.TieredCompilation.CallCountingDelayMs" Value="0" />
+    <RuntimeHostConfigurationOption Include="System.Runtime.TieredCompilation.BackgroundWorkerTimeoutMs" Value="0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Fable.Engines.TwentyFiveMs/Fable.Engines.TwentyFiveMs.csproj" />
+  </ItemGroup>
+</Project>

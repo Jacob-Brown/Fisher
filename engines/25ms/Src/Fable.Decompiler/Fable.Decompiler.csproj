@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Fable.Luau/Fable.Luau.csproj" />
+    <ProjectReference Include="../Fable.Roblox/Fable.Roblox.csproj" />
+  </ItemGroup>
+</Project>
