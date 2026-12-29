@@ -47,6 +47,11 @@ pub struct Stats {
     pub failed: u32,
     /// Places of the output with a constant that was never decoded.
     pub constants: u32,
+    /// Places of the output where a value the lift could not recover was left
+    /// as `nil` with the reason in a comment: the caller's register file, a
+    /// read through a table the dump does not have, half of an upvalue, or an
+    /// engine value without source. (Constants are counted on their own.)
+    pub placeholders: u32,
     /// Functions of the Luraph runtime that the output uses, not lifted.
     pub runtime: u32,
     /// The output does not parse.
@@ -97,7 +102,12 @@ impl Stats {
     }
 
     pub fn verdict(&self) -> Verdict {
-        let gaps = self.errors + self.fallbacks + self.constants + self.runtime + self.stubbed;
+        let gaps = self.errors
+            + self.fallbacks
+            + self.constants
+            + self.placeholders
+            + self.runtime
+            + self.stubbed;
         if self.failed >= self.functions {
             Verdict::Failed
         } else if gaps > 0 || self.invalid {
@@ -108,10 +118,18 @@ impl Stats {
     }
 
     /// Looks for what is missing in the finished output.
-    fn inspect(&mut self, ast: &Path, output: &Path) -> Result<()> {
+    pub fn inspect(&mut self, ast: &Path, output: &Path) -> Result<()> {
         let code = fs::read_to_string(output)?;
         self.constants = code.matches("--[[ constant not decoded ]]").count() as u32;
         self.runtime = code.matches("local function luraph_runtime").count() as u32;
+        // Every value the lift could not recover is left as `nil` with the
+        // reason in a comment (`nil --[[ the caller's registers ]]`, `nil
+        // --[[ read through an unresolved table ]]`, `nil --[[ part of an
+        // upvalue ]]`, `nil --[[ <engine value> ]]`). It reads as a plain
+        // `nil`, so counting it here is the only thing that keeps an output
+        // which cannot work from being reported as complete. A constant that
+        // was not decoded is one of these, and is counted above instead.
+        self.placeholders = count_placeholders(&code, self.constants);
         // Counted from the output itself: every place code was not
         // lifted carries an `error("devirt: ...")` marker.
         self.stubbed = code.matches("error(\"devirt:").count() as u32;
@@ -143,6 +161,14 @@ pub fn min_complete() -> f64 {
         .ok()
         .and_then(|value| value.parse::<f64>().ok())
         .map_or(80.0, |value| value.clamp(0.0, 100.0))
+}
+
+/// The values in an output that the lift could not recover and left as `nil`
+/// with the reason in a comment, not counting the constants that
+/// `Stats::constants` counts. They read as a plain `nil`: code that uses one
+/// of them does not do what the script does, whether it raises or not.
+fn count_placeholders(code: &str, constants: u32) -> u32 {
+    (code.matches("nil --[[ ").count() as u32).saturating_sub(constants)
 }
 
 fn limit(key: &str, default: u64) -> Duration {
@@ -233,6 +259,62 @@ mod tests {
             ..Stats::default()
         };
         assert_eq!(nothing.verdict(), Verdict::Failed);
+    }
+
+    #[test]
+    fn placeholder_values_are_gaps_not_constants() {
+        // A constant that was not decoded is one placeholder form, and is
+        // counted as a constant; the rest are values the lift gave up on.
+        let code = "\
+local t = { nil --[[ constant not decoded ]], 1 }
+f(nil --[[ the caller's registers ]], 2)
+g(nil --[[ read through an unresolved table ]])
+h(nil --[[ part of an upvalue ]], nil --[[ vector ]])
+local x = nil
+";
+        let constants = 1;
+        assert_eq!(count_placeholders(code, constants), 4);
+        // An output without placeholders gains none.
+        assert_eq!(count_placeholders("local a = 1\nreturn a\n", 0), 0);
+        // A stray mention in a comment is not a value (it is not `nil --[[`).
+        assert_eq!(count_placeholders("-- a nil -- [[x]] is fine\n", 0), 0);
+    }
+
+    #[test]
+    fn placeholders_make_the_verdict_partial() {
+        let clean = Stats {
+            functions: 4,
+            ..Stats::default()
+        };
+        assert_eq!(clean.verdict(), Verdict::Complete);
+        for gap in [
+            Stats {
+                placeholders: 1,
+                ..clean
+            },
+            Stats {
+                constants: 1,
+                ..clean
+            },
+            Stats {
+                stubbed: 1,
+                ..clean
+            },
+            Stats {
+                runtime: 1,
+                ..clean
+            },
+        ] {
+            assert_eq!(gap.verdict(), Verdict::Partial);
+        }
+        // ... but a partial lift is still shown, when enough functions are
+        // whole: what is missing is reported, not hidden by withholding.
+        let partial = Stats {
+            functions: 4,
+            placeholders: 2,
+            ..Stats::default()
+        };
+        assert!(partial.presentable());
     }
 
     #[test]

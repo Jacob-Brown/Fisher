@@ -628,13 +628,22 @@ pub fn run(
                 {
                     if has_lifted_code(&output) {
                         fs::write(&dpath, output)?;
-                        progress!(
-                            "[*] native Walk: 1 functions, 0 unlifted blocks, 0 unstructured jumps"
-                        );
-                        let stats = lift::Stats {
+                        // The Walk path used to report a clean result without
+                        // looking at what it wrote. What it leaves unrecovered
+                        // has to be counted like any other lift's.
+                        let mut stats = lift::Stats {
                             functions: 1,
                             ..lift::Stats::default()
                         };
+                        if let Some(ast) = &ast {
+                            stats.inspect(ast, &dpath)?;
+                        }
+                        progress!(
+                            "[*] native Walk: {} functions, {} unlifted blocks, {} values not recovered",
+                            stats.functions,
+                            stats.blocks(),
+                            stats.placeholders
+                        );
                         return Ok((dpath, Outcome::Lifted(stats)));
                     }
                     progress!("[!] native Walk recovered no code; trying the full lifter");
